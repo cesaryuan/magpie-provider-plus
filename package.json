@@ -1,0 +1,33 @@
+{
+  "name": "magpie-provider-plus",
+  "version": "1.0.0",
+  "description": "Edit advanced provider settings with the Magpie CLI",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "magpie": {
+    "page": {
+      "title": "供应商高级设置",
+      "file": "page/index.html",
+      "icon": "tune.svg",
+      "service": {
+        "port": 43967,
+        "option": "port"
+      }
+    },
+    "actions": [
+      {
+        "id": "edit-provider",
+        "menu": "provider",
+        "title": "供应商高级设置"
+      }
+    ],
+    "panels": [
+      {
+        "slot": "provider",
+        "title": "更多设置",
+        "file": "page/index.html"
+      }
+    ]
+  }
+}
