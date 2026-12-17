@@ -1,13 +1,14 @@
 {
-  "name": "magpie-provider-plus",
-  "version": "1.0.0",
-  "description": "Edit advanced provider settings with the Magpie CLI",
+  "name": "magpie-settings-plus",
+  "version": "2.1.0",
+  "description": "Magpie advanced settings for providers, agents, models, routing and global preferences",
+  "repository": "github:cesaryuan/magpie-settings-plus",
   "private": true,
   "type": "module",
   "main": "index.js",
   "magpie": {
     "page": {
-      "title": "供应商高级设置",
+      "title": "magpie-settings-plus",
       "file": "page/index.html",
       "icon": "tune.svg",
       "service": {
@@ -16,6 +17,11 @@
       }
     },
     "actions": [
+      {
+        "id": "edit-agent",
+        "menu": "agent",
+        "title": "Agent 高级设置"
+      },
       {
         "id": "edit-provider",
         "menu": "provider",
