@@ -11,48 +11,17 @@
   <body>
     <main>
       <header>
-        <div class="identity">
-          <svg
-            width="28"
-            height="28"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="M3 6h4m5 0h9M3 12h10m5 0h3M3 18h3m5 0h10" />
-            <circle cx="9.5" cy="6" r="2.3" />
-            <circle cx="15.5" cy="12" r="2.3" />
-            <circle cx="8.5" cy="18" r="2.3" />
-          </svg>
-          <h1>magpie-settings-plus</h1>
-        </div>
+        <nav id="tabs" class="segs" aria-label="设置分区">
+          <button data-scope="general">全局</button><button data-scope="provider">供应商</button
+          ><button data-scope="agent">Agent</button><button data-scope="model">模型</button
+          ><button data-scope="group">路由组</button><button data-scope="library">资源库</button
+          ><button data-scope="catalog">原生目录</button><button data-scope="file">文件模式</button>
+        </nav>
         <div class="choice">
           <select id="provider" aria-label="选择供应商"></select>
-          <button id="reload" type="button" title="重新读取设置" aria-label="刷新">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.7"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M17 4v5h-5M17 9a7 7 0 1 0-1 5" />
-            </svg>
-          </button>
+          <button id="reload" class="plain" type="button" title="重新读取设置">刷新</button>
         </div>
       </header>
-      <nav id="tabs" aria-label="设置分区">
-        <button data-scope="general">全局</button><button data-scope="provider">供应商</button
-        ><button data-scope="agent">Agent</button><button data-scope="model">模型</button
-        ><button data-scope="group">路由组</button><button data-scope="library">资源库</button
-        ><button data-scope="catalog">原生目录</button><button data-scope="file">文件模式</button>
-      </nav>
       <div id="gate" hidden>
         <h2>在本机解锁文件模式</h2>
         <p>直接编辑配置文件，适用于命令行没有提供的字段。普通选项请优先在其他分区修改。</p>
@@ -81,12 +50,10 @@
           <option value="extra">仅扩展取值</option>
           <option value="all">全部设置</option>
         </select>
-        <input
-          id="filter"
-          type="search"
-          placeholder="在本页搜索中文名称或参数名"
-          aria-label="搜索当前设置"
-        /><select id="grouping" aria-label="设置分类"></select
+        <input id="filter" type="search" placeholder="搜索设置或参数名" aria-label="搜索当前设置" /><select
+          id="grouping"
+          aria-label="设置分类"
+        ></select
         ><span id="found"></span>
       </div>
       <div id="working" role="status" hidden></div>
@@ -100,15 +67,15 @@
           <footer>
             <span id="status" role="status" aria-live="polite">正在读取…</span>
             <div class="actions">
-              <button type="button" id="panelReload">刷新</button
-              ><button type="button" id="undo" disabled>撤销改动</button>
-              <button type="button" id="save" disabled>保存设置</button>
+              <button type="button" class="plain" id="panelReload">刷新</button
+              ><button type="button" class="plain" id="undo" disabled>撤销改动</button>
+              <button type="button" id="save" disabled>保存</button>
             </div>
           </footer>
         </div>
       </details>
       <div id="empty" hidden></div>
-      <div id="conflict" hidden>
+      <div role="alert" id="conflict" hidden>
         <span id="question"></span><button id="stay">继续编辑</button><button id="leave">放弃改动</button>
       </div>
     </main>

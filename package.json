@@ -1,6 +1,6 @@
 {
   "name": "magpie-settings-plus",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Magpie advanced settings for providers, agents, models, routing and global preferences",
   "repository": "github:cesaryuan/magpie-settings-plus",
   "private": true,

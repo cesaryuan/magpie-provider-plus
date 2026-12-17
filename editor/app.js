@@ -251,11 +251,38 @@ function update(announce = true) {
   el("brief").textContent = n ? n + " 项待保存" : current?.values.codex === "as-sent" ? "Codex 原样转发已开" : "";
 }
 
+/** 短选项沿用 Magpie 分段控件，保留下拉框作为唯一的值来源和窄屏入口。 */
+function segments(select, title, hint) {
+  const group = tag("div", "", "segs");
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", title);
+  if (hint) group.setAttribute("aria-describedby", hint);
+  for (const option of select.options) {
+    const button = tag("button", option.text);
+    button.type = "button";
+    button.onclick = () => {
+      select.value = option.value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    group.append(button);
+  }
+  /** 筛选、恢复默认值和重绘时同步当前选项。 */
+  function refresh() {
+    group.hidden = select.hidden;
+    for (const [i, button] of [...group.children].entries())
+      button.setAttribute("aria-pressed", String(i === select.selectedIndex));
+  }
+  select.classList.add("segSource");
+  select.after(group);
+  select.addEventListener("change", refresh);
+  refresh();
+  return refresh;
+}
+
 /** 渲染一个有标签、说明和可访问名称的设置控件。 */
 function row([key, title, code, help, kind], v) {
   const wrap = tag("div", "", "row"),
-    copy = tag("div", "", "copy"),
-    line = tag("div", "", "line");
+    copy = tag("div", "", "copy");
   const label = tag("label", title),
     description = tag("div", help, "help"),
     control = tag("div", "", "control");
@@ -263,15 +290,17 @@ function row([key, title, code, help, kind], v) {
   description.id = key + "Hint";
   const [support, caption, detail] = guiCoverage(scope, current.id, key);
   wrap.dataset.support = support;
-  line.append(label, tag("code", code));
+  label.title = [code, detail].filter(Boolean).join("\n");
+  wrap.dataset.search = [title, code, help, caption, detail].join(" ").toLowerCase();
   if (support !== "catalog") {
-    const mark = tag("span", caption, "badge");
+    const mark = tag("span", caption, "support");
     mark.title = detail;
-    line.append(mark);
-    if (support === "extra") description.textContent += " " + detail;
+    description.prepend(mark);
+    if (support === "extra") description.append(" " + detail);
   }
-  copy.append(line, description);
-  wrap.append(copy, control);
+  if (code && code !== title) description.prepend(tag("code", code));
+  copy.append(control, description);
+  wrap.append(label, copy);
   let x;
   if (kind === "as-sent" || kind === "as-written") {
     wrap.classList.add("switch");
@@ -280,20 +309,14 @@ function row([key, title, code, help, kind], v) {
     x.setAttribute("role", "switch");
     x.value = kind;
     x.checked = v === kind;
-    const state = tag("span", "", "state");
-    // 文字同时表达状态，不依赖颜色。
-    x.onchange = () => {
-      state.textContent = x.checked ? "已开启" : "已关闭";
-    };
-    x.onchange();
-    control.append(state, x);
+    control.append(x);
   } else if (Array.isArray(kind) || (scope === "provider" && presets[key])) {
     x = tag("select");
     control.append(x);
     if (key === "refresh" && !v) {
       const opt = new Option(current.remote ? "自动 · 每 10 分钟" : "跟随 Magpie", "");
       x.add(opt);
-      description.textContent += " 设定后 CLI 仅支持指定周期或关闭。";
+      description.append(" 设定后 CLI 仅支持指定周期或关闭。");
     }
     for (const [val, text] of Array.isArray(kind) ? kind : presets[key]) x.add(new Option(text, val));
     if (!Array.isArray(kind) && presets[key]) {
@@ -314,7 +337,10 @@ function row([key, title, code, help, kind], v) {
         if (!extra.hidden) extra.focus();
       };
       control.append(extra);
-    } else x.value = v;
+    } else {
+      x.value = v;
+      if (kind.length <= 4 && kind.every(([, text]) => text.length < 16)) segments(x, title, description.id);
+    }
   } else {
     x = tag(kind === "rules" || kind === "lines" ? "textarea" : "input");
     x.placeholder = kind === "rules" ? "auto/gpt-*\ngroup/gpt-*" : kind === "lines" ? "" : kind;
@@ -405,8 +431,7 @@ function toolbar() {
   }[scope];
   el("grouping").hidden = scope !== "catalog" && scope !== "file";
   el("coverage").hidden = scope === "catalog";
-  if (scope !== "catalog" && scope !== "file")
-    el("intro").textContent += " 补充设置按 v0.1.6649 核对，包含未见原生入口和可扩展取值的选项。";
+  refreshCoverage();
 }
 
 /** 筛选时保留隐藏字段的草稿，并显示所有分区内的改动总数。 */
@@ -415,6 +440,8 @@ function filterRows() {
     cat = el("grouping").value;
   let count = 0;
   const view = scope === "catalog" ? "all" : el("coverage").value;
+  inputs.dataset.view = view;
+  inputs.classList.toggle("searching", !!q);
   const available = new Set();
   for (const section of inputs.children) {
     const rows = [...section.querySelectorAll(".row")];
@@ -426,7 +453,7 @@ function filterRows() {
       r.hidden = !!(
         !show ||
         ((scope === "catalog" || scope === "file") && cat && cat !== section.dataset.title) ||
-        (q && !(section.dataset.title + " " + r.querySelector(".copy").textContent).toLowerCase().includes(q))
+        (q && !section.dataset.title.toLowerCase().includes(q) && !r.dataset.search.includes(q))
       );
       if (!r.hidden) count++;
     }
@@ -513,7 +540,7 @@ function draw(id, pending = {}) {
         b.type = "button";
         b.setAttribute("aria-label", field[1] + "恢复默认值");
         b.onclick = () => putDefault(k, reset);
-        node.append(b);
+        node.querySelector(".control").append(b);
       }
       box.append(node);
     }
@@ -662,15 +689,27 @@ function receive(e) {
     const theme = data || result;
     if (!theme) return;
     document.documentElement.dataset.dark = String(theme.dark);
-    const tokens = theme.tokens || {};
-    for (const [key, src] of Object.entries({
-      canvas: "bg",
-      paper: "card",
-      ink: "fg",
-      stroke: "line",
-      muted: "muted",
-    }))
-      if (tokens[src]) document.documentElement.style.setProperty("--" + key, tokens[src]);
+    // 服务页导航后不再运行 bridge.js，在这里接收同一组官方主题变量。
+    const root = document.documentElement;
+    root.toggleAttribute("data-wall", !!theme.wall);
+    for (const key of [
+      "bg",
+      "card",
+      "pane",
+      "fg",
+      "fg-2",
+      "muted",
+      "faint",
+      "line",
+      "accent",
+      "accent-soft",
+      "accent-fg",
+      "green",
+      "red",
+      "font",
+      "code",
+    ])
+      root.style.setProperty("--" + key, theme.tokens?.[key] || "");
   }
   if (!panel && event === "action") {
     if (data?.agent?.id) navigate(data.agent.id, "agent");
@@ -678,6 +717,8 @@ function receive(e) {
   }
   if (event === "visibility" && data.visible && el("gate").hidden && !busy && !Object.keys(diff()).length) sync();
 }
+
+const refreshCoverage = segments(el("coverage"), "按原生界面支持情况筛选");
 
 /** 安装界面事件并向宿主报告嵌入面板高度。 */
 function start() {
@@ -720,6 +761,7 @@ function start() {
   el("showAll").onclick = () => {
     clearFilters();
     if (scope !== "catalog") el("coverage").value = "all";
+    refreshCoverage();
     filterRows();
   };
   picker.onchange = () => navigate(picker.value);

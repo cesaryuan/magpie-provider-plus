@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { fileList, unlock } from "./file-mode.js";
 import { advancedList } from "./advanced.js";
-import { Notice } from "./runtime.js";
+import { Notice, cli } from "./runtime.js";
+import { startService } from "./service.js";
+import manifest from "./package.json";
 import { providers, save } from "./settings.js";
 
 /** 读取固定的页面资源，避免向插件页面开放文件路径。 */
@@ -13,8 +15,9 @@ function asset(name) {
 
 /** 只向持有本次页面令牌的沙盒发送设置值。 */
 export async function SettingsPlus(_input, options) {
-  const port = Number(options?.port) || 43967;
-  const host = "127.0.0.1:" + port;
+  const configured = Number(options?.port);
+  const validPort = Number.isInteger(configured) && configured >= 1 && configured <= 65535;
+  const port = validPort ? configured : manifest.magpie.page.service.port;
   const token = randomBytes(32).toString("hex");
   const html = asset("index.html")
     .replace("/*THEME*/", () => asset("style.css"))
@@ -31,15 +34,18 @@ export async function SettingsPlus(_input, options) {
     "Access-Control-Allow-Headers": "content-type, x-settings-plus",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
   };
-  Bun.serve({
-    hostname: "127.0.0.1",
+  // CLI 按安装路径或包名定位插件，宿主传入的临时端口和手动指定的端口均不覆盖。
+  const target = /[\\/]node_modules[\\/]magpie-settings-plus$/.test(import.meta.dir)
+    ? manifest.name
+    : import.meta.dir;
+  const publish =
+    !validPort || options.autoPort === port
+      ? (next) => cli(["plugin", "options", target, JSON.stringify({ ...options, port: next, autoPort: next })])
+      : undefined;
+  await startService(
     port,
-    maxRequestBodySize: 65536,
-    idleTimeout: 120,
     // Magpie 的 iframe 使用不透明来源；页面本身不提供跨域读取。
-    async fetch(req) {
-      const path = new URL(req.url).pathname;
-      if (req.headers.get("host") !== host) return new Response(null, { status: 403 });
+    async (req, host, path) => {
       if (path === "/" && ["GET", "HEAD"].includes(req.method)) {
         const csp =
           "default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-" +
@@ -81,6 +87,7 @@ export async function SettingsPlus(_input, options) {
         );
       }
     },
-  });
+    publish,
+  );
   return {};
 }

@@ -130,7 +130,7 @@ function general(s, p) {
   e.add(
     runtime,
     "runs",
-    "Claude Code 最大并发进程",
+    "Claude Code 并发数",
     "claude-code runs",
     "每个 Claude 订阅会话、测试或用量读取可能占一个进程。留空按内存自动决定。",
     "例如 4",

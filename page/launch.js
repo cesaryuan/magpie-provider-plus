@@ -16,7 +16,8 @@ async function launch() {
     document.querySelector("#hint").textContent = "请在供应商列表右键选择「供应商高级设置」。";
     return;
   }
-  const port = Number(options?.port) || 43967;
+  const configured = Number(options?.port);
+  const port = Number.isInteger(configured) && configured >= 1 && configured <= 65535 ? configured : 43967;
   const url = new URL(magpie.service || "http://127.0.0.1:" + port + "/");
   // 等待宿主在页面就绪时发出的首次菜单动作。
   await new Promise((resolve) => setTimeout(resolve, 90));
