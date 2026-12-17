@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>magpie-settings-plus</title>
+    <title>Magpie Settings Plus</title>
     <style>
       /*THEME*/
     </style>
@@ -18,7 +18,7 @@
           ><button data-scope="catalog">原生目录</button><button data-scope="file">文件模式</button>
         </nav>
         <div class="choice">
-          <select id="provider" aria-label="选择供应商"></select>
+          <button id="lock" class="plain" type="button" hidden>锁定文件模式</button>
           <button id="reload" class="plain" type="button" title="重新读取设置">刷新</button>
         </div>
       </header>
@@ -41,14 +41,35 @@
         </div>
         <p id="gateInfo" role="status"></p>
       </div>
-      <button id="lock" type="button" hidden>锁定文件模式</button>
+      <div id="objectHead" hidden>
+        <button id="back" class="plain" type="button"></button>
+        <strong id="objectName"></strong>
+        <span id="objectId"></span>
+      </div>
       <p id="intro"></p>
+      <div id="directory" hidden>
+        <div class="findRow">
+          <input id="findObject" type="search" autocomplete="off" />
+          <span id="objectCount"></span>
+        </div>
+        <fieldset id="objects"></fieldset>
+        <p id="noObject" hidden>没有匹配项，请换个名称或 ID。</p>
+      </div>
       <div id="toolsBar" hidden>
-        <select id="coverage" aria-label="按原生界面支持情况筛选">
-          <option value="plus">补充设置</option>
-          <option value="gap">仅未见入口</option>
-          <option value="extra">仅扩展取值</option>
-          <option value="all">全部设置</option>
+        <p id="modeTip" role="status"></p>
+        <select id="coverage" aria-label="按原生界面支持情况筛选" aria-describedby="modeTip">
+          <option value="gap" selected title="只显示在 Magpie v0.1.6649 中未找到原生编辑入口的设置。">
+            仅未见入口
+          </option>
+          <option value="extra" title="只显示可自定义取值的设置。Magpie 原生界面对这些设置只提供预设选项。">
+            仅扩展取值
+          </option>
+          <option value="plus" title="合并「仅未见入口」和「仅扩展取值」，一次查看插件补充的设置。">
+            补充设置
+          </option>
+          <option value="all" title="显示当前对象可编辑的全部设置，包括原生已有和未逐项核实的字段。">
+            全部设置
+          </option>
         </select>
         <input id="filter" type="search" placeholder="搜索设置或参数名" aria-label="搜索当前设置" /><select
           id="grouping"
@@ -57,7 +78,7 @@
         ><span id="found"></span>
       </div>
       <div id="working" role="status" hidden></div>
-      <details id="fold" open>
+      <details id="fold" open hidden>
         <summary>编辑高级设置<span id="brief"></span></summary>
         <div id="form">
           <fieldset id="inputs"></fieldset>

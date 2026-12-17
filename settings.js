@@ -57,7 +57,16 @@ function project(p) {
     values.website = p.website || "";
     values.keysUrl = p.keysUrl || "";
   }
-  return { id: p.id, name: p.name || p.id, remote, listOff: !!p.listOff, values };
+  // 列表只需要协议名称，地址可能带有私有参数。
+  const protocols = [
+    p.chat && "Chat",
+    p.responses && "Responses",
+    p.anthropic && "Anthropic",
+    p.gemini && "Gemini",
+    remote && "Remote Magpie",
+    antigravity && "Antigravity",
+  ].filter(Boolean);
+  return { id: p.id, name: p.name || p.id, protocols, remote, listOff: !!p.listOff, values };
 }
 
 /** 获取可编辑供应商，并为每条记录生成并发检查标识。 */

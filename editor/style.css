@@ -73,6 +73,8 @@ main {
 header,
 footer,
 .choice,
+.findRow,
+#objectHead,
 .actions,
 .control,
 #toolsBar,
@@ -99,9 +101,103 @@ header {
   margin-left: auto;
   max-width: 100%;
 }
-#provider {
-  max-width: min(38vw, 340px);
+#objectHead {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line-2);
+}
+#back {
+  margin-left: -7px;
+}
+#objectName,
+#objectId,
+.who span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+#objectName {
+  font-weight: 600;
+}
+#objectId,
+#objectCount,
+#noObject,
+#modeTip {
+  font-size: 12px;
+  color: var(--muted);
+}
+#directory {
+  padding-bottom: 16px;
+}
+.findRow {
+  margin-bottom: 10px;
+}
+#objectCount {
+  font-variant-numeric: tabular-nums;
+}
+#objects {
+  min-inline-size: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+#objects .objectRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 11px;
+  width: 100%;
+  height: auto;
+  min-height: 40px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+  color: var(--fg);
+}
+#objects .objectRow:not([hidden]) ~ .objectRow {
+  border-top: 1px solid var(--line-2);
+}
+#objects .objectRow:hover {
+  background: var(--pill);
+}
+#objects .objectRow:focus-visible {
+  outline-offset: -2px;
+}
+.who {
+  flex: 1;
+  min-width: 0;
+}
+.who span {
+  display: block;
+}
+.who .name {
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+.who .sub {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+.activeMode {
+  font-size: 11.5px;
+  color: var(--accent);
+}
+.chevron {
+  font-size: 19px;
+  color: var(--faint);
+  line-height: 1;
+}
+#modeTip {
+  flex-basis: 100%;
+}
+body:not(.panel) #toolsBar {
+  padding-top: 12px;
+}
+#intro:not([hidden]) ~ #toolsBar {
+  padding-top: 0;
 }
 select,
 input,
@@ -438,13 +534,6 @@ footer {
 #gate p {
   margin-block: 6px;
 }
-#lock {
-  align-self: flex-end;
-  margin: 8px 0 4px 8px;
-}
-#toolsBar {
-  clear: both;
-}
 summary {
   font-size: 12px;
   color: var(--fg-2);
@@ -476,13 +565,6 @@ details[open] summary::before {
   :root {
     --pad: 12px;
   }
-  #provider {
-    max-width: 100%;
-    flex: 1;
-  }
-  .choice:has(select:not([hidden])) {
-    flex: 1 1 100%;
-  }
   #tabs button {
     padding: 0 8px;
   }
@@ -492,6 +574,10 @@ details[open] summary::before {
   }
 }
 @media (max-width: 540px) {
+  .who .sub {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .row {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
@@ -514,14 +600,14 @@ details[open] summary::before {
     grid-column: 1 / -1;
     margin: 0;
   }
-  #toolsBar .segSource {
-    display: block;
-  }
   #toolsBar .segSource + .segs {
-    display: none;
-  }
-  .panel #coverage {
+    display: grid;
     width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #toolsBar .segs button {
+    padding: 0 2px;
+    height: 26px;
   }
   .control:has(select:not(.segSource)) {
     flex-wrap: wrap;
@@ -550,5 +636,10 @@ details[open] summary::before {
   }
   header {
     gap: 6px;
+  }
+}
+@media (max-width: 330px) {
+  #toolsBar .segSource + .segs {
+    grid-template-columns: 1fr 1fr;
   }
 }

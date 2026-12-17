@@ -6,7 +6,7 @@ const panel = params.get("panel") === "1";
 /** 按固定 ID 查找控件。 */
 const el = (id) => document.getElementById(id);
 const form = el("form"),
-  picker = el("provider"),
+  objects = el("objects"),
   inputs = el("inputs");
 let list = [],
   current,
@@ -16,6 +16,14 @@ let list = [],
 let original = {},
   scope = panel ? "provider" : params.get("scope") || "general",
   queued = null;
+const directories = {
+  provider: "供应商",
+  agent: "Agent",
+  model: "模型",
+  group: "路由组",
+  library: "资源库",
+  file: "配置对象",
+};
 const sections = [
   [
     "请求格式",
@@ -246,7 +254,12 @@ function update(announce = true) {
     el(k).closest(".row").classList.toggle("changed", Object.hasOwn(changes, k));
   el("save").disabled = el("undo").disabled = !n || busy;
   for (const b of el("tabs").children) b.disabled = busy;
-  inputs.disabled = picker.disabled = el("reload").disabled = el("panelReload").disabled = busy;
+  inputs.disabled =
+    objects.disabled =
+    el("back").disabled =
+    el("reload").disabled =
+    el("panelReload").disabled =
+      busy;
   if (announce) status(n ? n + " 项改动尚未保存" : panel ? "请单独保存此处的改动" : "已与本机配置同步");
   el("brief").textContent = n ? n + " 项待保存" : current?.values.codex === "as-sent" ? "Codex 原样转发已开" : "";
 }
@@ -260,6 +273,10 @@ function segments(select, title, hint) {
   for (const option of select.options) {
     const button = tag("button", option.text);
     button.type = "button";
+    if (option.title) {
+      button.title = option.title;
+      button.setAttribute("aria-description", option.title);
+    }
     button.onclick = () => {
       select.value = option.value;
       select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -384,6 +401,19 @@ async function gate(action) {
   }
 }
 
+/** 锁定或离开文件模式时同步清除列表和编辑器，避免在下一页加载失败时泄漏旧内容。 */
+function clearFileView() {
+  inputs.replaceChildren();
+  objects.replaceChildren();
+  el("objectName").textContent = el("objectId").textContent = el("findObject").value = "";
+  list = [];
+  current = null;
+  original = {};
+  el("directory").hidden = el("objectHead").hidden = true;
+  el("fold").hidden = el("toolsBar").hidden = el("lock").hidden = true;
+  el("conflict").hidden = true;
+}
+
 /** 锁定时丢弃文件视图的缓存，切回常规页面。 */
 function closeFile() {
   void gate("lock");
@@ -392,13 +422,7 @@ function closeFile() {
   el("gate").hidden = true;
   el("pin").value = "";
   if (scope === "file") {
-    inputs.replaceChildren();
-    picker.replaceChildren();
-    list = [];
-    current = null;
-    original = {};
-    el("fold").hidden = el("toolsBar").hidden = el("lock").hidden = true;
-    el("conflict").hidden = true;
+    clearFileView();
     if (busy) queued = { scope: "general", id: "" };
     else sync(false, "general", "");
   }
@@ -414,24 +438,81 @@ function showGate() {
 /** 显示当前分区的说明，长目录可按类别浏览。 */
 function toolbar() {
   for (const b of el("tabs").children) b.setAttribute("aria-pressed", String(b.dataset.scope === scope));
-  const pickerShown = ["provider", "model", "agent", "group", "file", "library"].includes(scope);
-  picker.hidden = !pickerShown;
-  picker.setAttribute("aria-label", "选择" + el("tabs").querySelector("[aria-pressed=true]").textContent);
   el("lock").hidden = scope !== "file";
   document.body.classList.toggle("raw", scope === "file");
   el("intro").textContent = {
-    library: "选择自定义 MCP 服务可设置空闲秒数。保存可能同步更新客户端文件。",
-    file: "直接写入文件，空值移除字段，列表和映射使用 JSON。完整字段请选「全部设置」，未核实的字段不计入补充设置。",
-    general: "原生界面已有的功能可以在「全部设置」中查看。",
-    provider: "选择已经保存的供应商。可用选项取决于它支持的协议。",
-    agent: "按客户端覆盖全局规则。也可在 Magpie 的 Agent 列表右键打开此页。",
-    group: "这里只列出已保存的路由组。自动发现规则在「全局」中设置。",
-    model: "选择供应商下的模型。选择「所有模型」会同时影响该供应商的默认值。",
+    library: current
+      ? "保存可能同步更新客户端文件。"
+      : "选择自定义 MCP 服务后，切换到「仅扩展取值」可设置空闲秒数。",
+    file: current
+      ? "直接写入文件，空值移除字段，列表和映射使用 JSON。"
+      : "选择要编辑的配置对象。文件模式会直接写入本机配置文件。",
+    general: "",
+    provider: current ? "" : "选择供应商以编辑高级设置。可用选项取决于它支持的协议。",
+    agent: current ? "" : "选择 Agent 以覆盖全局规则，也可从 Magpie 的 Agent 右键菜单进入。",
+    group: current ? "" : "这里只列出已保存的路由组。自动发现规则在「全局」中设置。",
+    model: current && !current.id.endsWith("/*") ? "" : "修改「所有模型」会影响该供应商下所有模型的默认值。",
     catalog: "这里集中显示原生设置命令中的选项，均不计入补充设置。点击「默认」后保存即可恢复默认值。",
   }[scope];
+  el("intro").hidden = !el("intro").textContent;
   el("grouping").hidden = scope !== "catalog" && scope !== "file";
   el("coverage").hidden = scope === "catalog";
   refreshCoverage();
+  el("modeTip").hidden = scope === "catalog";
+}
+
+/** 按名称、ID 或协议筛选目标，不改变设置页的搜索条件。 */
+function filterObjects() {
+  const query = el("findObject").value.trim().toLowerCase();
+  let count = 0;
+  for (const button of objects.children) {
+    button.hidden = !button.dataset.search.includes(query);
+    if (!button.hidden) count++;
+  }
+  el("objectCount").textContent = count + " / " + list.length;
+  objects.hidden = !count;
+  el("noObject").hidden = !!count;
+}
+
+/** 普通入口先展示列表，右键入口直接显示详情，内嵌面板只编辑宿主指定的供应商。 */
+function drawDirectory() {
+  const title = directories[scope];
+  const showList = !panel && !!title && !current && list.length > 0;
+  el("directory").hidden = !showList;
+  el("objectHead").hidden = panel || !title || !current;
+  objects.replaceChildren();
+  if (panel || !title) return;
+  if (current) {
+    el("back").textContent = "‹ " + title;
+    el("back").setAttribute("aria-label", "返回" + title + "列表");
+    el("objectName").textContent = current.name;
+    el("objectId").textContent = current.name === current.id ? "" : current.id;
+    return;
+  }
+  if (!showList) return;
+  const find = el("findObject");
+  find.placeholder = "搜索" + title + (scope === "provider" ? "名称、ID 或协议" : "名称或 ID");
+  find.setAttribute("aria-label", find.placeholder);
+  objects.setAttribute("aria-label", title + "列表");
+  for (const item of list) {
+    const button = tag("button", "", "objectRow");
+    button.type = "button";
+    const protocols = item.protocols?.join(" · ") || "";
+    const secondary = [item.id !== item.name && item.id, protocols].filter(Boolean).join(" · ");
+    button.dataset.search = [item.name, item.id, protocols].join(" ").toLowerCase();
+    const who = tag("span", "", "who");
+    who.append(tag("span", item.name, "name"));
+    if (secondary) who.append(tag("span", secondary, "sub"));
+    button.append(who);
+    if (scope === "provider" && item.values.codex === "as-sent")
+      button.append(tag("span", "Codex 原样转发", "activeMode"));
+    const arrow = tag("span", "›", "chevron");
+    arrow.setAttribute("aria-hidden", "true");
+    button.append(arrow);
+    button.onclick = () => navigate(item.id);
+    objects.append(button);
+  }
+  filterObjects();
 }
 
 /** 筛选时保留隐藏字段的草稿，并显示所有分区内的改动总数。 */
@@ -440,6 +521,7 @@ function filterRows() {
     cat = el("grouping").value;
   let count = 0;
   const view = scope === "catalog" ? "all" : el("coverage").value;
+  el("modeTip").textContent = el("coverage").selectedOptions[0].title;
   inputs.dataset.view = view;
   inputs.classList.toggle("searching", !!q);
   const available = new Set();
@@ -466,7 +548,7 @@ function filterRows() {
       q || cat
         ? "未找到匹配项，请调整筛选条件。"
         : scope === "library" && current?.id === "library"
-          ? "共享指令与路由已有原生控件。可在右上角选择自定义 MCP 服务，或查看全部设置。"
+          ? "共享指令与路由已有原生控件。请查看全部设置，或返回资源库列表选择自定义 MCP 服务。"
           : "此目标没有符合当前筛选条件的设置。";
   // 筛选后只显示仍有可见字段的分类，保留已选分类以便切回。
   for (const opt of el("grouping").options)
@@ -500,9 +582,8 @@ function grouped(fields) {
 /** 从已确认的配置重建表单，保留部分保存失败的字段。 */
 function draw(id, pending = {}) {
   current = list.find((p) => p.id === id && p.values);
-  picker.replaceChildren(...list.map((p) => new Option(p.name === p.id ? p.id : p.name + " · " + p.id, p.id)));
-  picker.value = current?.id || "";
-  el("empty").hidden = !!current;
+  drawDirectory();
+  el("empty").hidden = !!current || (!id && !el("directory").hidden);
   el("fold").hidden = !current;
   el("toolsBar").hidden = !current;
   inputs.replaceChildren();
@@ -571,6 +652,7 @@ async function sync(save = false, nextScope = scope, id = requested) {
   if (busy) return;
   el("conflict").hidden = true;
   const pending = save ? diff() : {};
+  let focusTarget;
   busy = true;
   update(false);
   status(save ? "正在写入并核对…" : "正在读取…");
@@ -585,11 +667,21 @@ async function sync(save = false, nextScope = scope, id = requested) {
       return;
     }
     el("gate").hidden = true;
-    if (nextScope !== scope || requested !== id) clearFilters();
+    const switching = nextScope !== scope || requested !== id;
+    const returning = nextScope === scope && !id && current && directories[scope] ? current.id : "";
+    if (nextScope !== scope) el("findObject").value = "";
+    if (switching) clearFilters();
     scope = nextScope;
     list = data.list;
-    requested = id || (panel ? undefined : list[0]?.id);
+    requested = id || (directories[scope] ? "" : list[0]?.id);
     draw(requested, data.error ? pending : {});
+    if (switching && !panel) {
+      window.scrollTo(0, 0);
+      // 从长列表返回时，焦点跟随原对象，刷新后即使顺序变化也能定位。
+      if (returning) {
+        focusTarget = objects.children[list.findIndex((item) => item.id === returning)];
+      } else if (current && directories[scope]) focusTarget = el("back");
+    }
     if (data.error) status(data.error, "error");
     else if (save) status(scope === "file" ? "已写入并备份，必要时重启 Magpie" : "已保存并核对设置", "ok");
   } catch (err) {
@@ -607,6 +699,10 @@ async function sync(save = false, nextScope = scope, id = requested) {
     busy = false;
     el("working").hidden = true;
     update(false);
+    if (focusTarget && !focusTarget.hidden) {
+      focusTarget.focus({ preventScroll: true });
+      focusTarget.scrollIntoView({ block: "nearest" });
+    }
     if (queued) {
       const target = queued;
       queued = null;
@@ -629,7 +725,6 @@ function navigate(id, nextScope = scope) {
     queued = { id, scope: nextScope };
     return;
   }
-  picker.value = current?.id || "";
   const go = () => {
     if (nextScope === "file" && (!ticket || expires <= Date.now())) {
       showGate();
@@ -640,12 +735,7 @@ function navigate(id, nextScope = scope) {
       void gate("lock");
       ticket = "";
       clearTimeout(timer);
-      inputs.replaceChildren();
-      picker.replaceChildren();
-      list = [];
-      current = null;
-      original = {};
-      el("fold").hidden = el("toolsBar").hidden = el("lock").hidden = true;
+      clearFileView();
       scope = nextScope;
       requested = id;
       toolbar();
@@ -718,7 +808,7 @@ function receive(e) {
   if (event === "visibility" && data.visible && el("gate").hidden && !busy && !Object.keys(diff()).length) sync();
 }
 
-const refreshCoverage = segments(el("coverage"), "按原生界面支持情况筛选");
+const refreshCoverage = segments(el("coverage"), "按原生界面支持情况筛选", "modeTip");
 
 /** 安装界面事件并向宿主报告嵌入面板高度。 */
 function start() {
@@ -764,7 +854,8 @@ function start() {
     refreshCoverage();
     filterRows();
   };
-  picker.onchange = () => navigate(picker.value);
+  el("findObject").oninput = filterObjects;
+  el("back").onclick = () => navigate("");
   el("reload").onclick = () => navigate(current?.id || requested);
   el("stay").onclick = () => {
     el("conflict").hidden = true;

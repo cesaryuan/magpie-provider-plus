@@ -77,7 +77,7 @@ export async function startService(port, handle, publish) {
     retry.unref();
     return;
   }
-  if (!publish) throw new Error(`本机端口 ${port} 已被占用，请修改 magpie-settings-plus 的 port 选项`);
+  if (!publish) throw new Error(`本机端口 ${port} 已被占用，请修改 Magpie Settings Plus 的 port 选项`);
   const server = listen(0);
   try {
     await publish(server.port);
